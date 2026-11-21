@@ -1,90 +1,53 @@
+import { subscribe } from './eventBus.js';
 import { get, set, KEYS } from './storage.js';
-import { publish, subscribe } from './eventBus.js';
 
 let started = false;
 
-function addNotification({ recipientId, actorId, type, postId = null, commentId = null }) {
-  if (!recipientId || !actorId || recipientId === actorId) return;
-
-  const users = get(KEYS.USERS) || [];
-  const actor = users.find(user => user.id === actorId);
-  const labels = {
-    like: 'liked your post',
-    comment: 'commented on your post',
-    follow: 'started following you',
-    mention: 'mentioned you'
-  };
-  const notification = {
-    id: `n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-    recipientId,
-    actorId,
+// One notification record. The page that shows it only needs these fields.
+function makeNotification(type, actorId, postId) {
+  return {
+    id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
     type,
-    postId,
-    commentId,
-    message: `${actor?.name || 'A trainer'} ${labels[type] || 'interacted with you'}`,
+    actorId,
+    postId: postId || null,
     createdAt: new Date().toISOString(),
     read: false
   };
-  const saved = get(KEYS.NOTIFICATIONS);
-  const notifications = Array.isArray(saved) ? saved : [];
-  notifications.unshift(notification);
-  if (!set(KEYS.NOTIFICATIONS, notifications)) {
-    throw new Error('Unable to save the notification.');
-  }
-  publish({ type: 'notification:new', notification });
 }
 
-function notifyMentions(event) {
-  const text = event.text || '';
-  const users = get(KEYS.USERS) || [];
-  const mentioned = new Set(
-    [...text.matchAll(/@([\p{L}\p{N}_]+)/gu)].map(match =>
-      match[1].replace(/[_\s]/g, '').toLocaleLowerCase()
-    )
-  );
-
-  users.forEach(user => {
-    const normalizedName = user.name.replace(/[\s_]/g, '').toLocaleLowerCase();
-    const normalizedId = user.id.replace(/[\s_]/g, '').toLocaleLowerCase();
-    if (mentioned.has(normalizedName) || mentioned.has(normalizedId)) {
-      publish({
-        type: 'mention',
-        recipientId: user.id,
-        actorId: event.actorId,
-        postId: event.postId,
-        commentId: event.commentId
-      });
-    }
-  });
+// Add a notification to one user's list, newest first, keeping at most 200.
+function addNotification(recipientId, notif) {
+  const all = get(KEYS.NOTIFICATIONS) || {};
+  const list = all[recipientId] || [];
+  list.unshift(notif);
+  all[recipientId] = list.slice(0, 200);
+  set(KEYS.NOTIFICATIONS, all);
 }
 
-export function startFanout() {
+// Register the listeners once. Calling it twice does nothing.
+export function initFanout() {
   if (started) return;
   started = true;
 
-  subscribe('like', event => {
-    const post = (get(KEYS.POSTS) || []).find(item => item.id === event.postId);
-    if (post) addNotification({ recipientId: post.authorId, actorId: event.actorId, type: 'like', postId: post.id });
+    subscribe('like', e => {
+    if (e.actorId === e.postAuthorId) return; // never notify yourself
+
+    // Skip if this actor already has a like notification on this post.
+    const existing = (get(KEYS.NOTIFICATIONS) || {})[e.postAuthorId] || [];
+    const duplicate = existing.some(n =>
+      n.type === 'like' && n.actorId === e.actorId && n.postId === e.postId
+    );
+    if (duplicate) return;
+
+    addNotification(e.postAuthorId, makeNotification('like', e.actorId, e.postId));
   });
 
-  subscribe('comment', event => {
-    const post = (get(KEYS.POSTS) || []).find(item => item.id === event.postId);
-    if (post) addNotification({ recipientId: post.authorId, actorId: event.actorId, type: 'comment', postId: post.id, commentId: event.commentId });
-    notifyMentions(event);
+  subscribe('comment', e => {
+    if (e.actorId === e.postAuthorId) return;
+    addNotification(e.postAuthorId, makeNotification('comment', e.actorId, e.postId));
   });
 
-  subscribe('follow', event => {
-    addNotification({ recipientId: event.targetId, actorId: event.actorId, type: 'follow' });
-  });
-
-  subscribe('post', notifyMentions);
-  subscribe('mention', event => {
-    addNotification({
-      recipientId: event.recipientId,
-      actorId: event.actorId,
-      type: 'mention',
-      postId: event.postId,
-      commentId: event.commentId
-    });
+  subscribe('follow', e => {
+    addNotification(e.targetUserId, makeNotification('follow', e.actorId, null));
   });
 }

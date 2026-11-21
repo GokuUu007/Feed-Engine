@@ -1,114 +1,116 @@
 import { get, set, KEYS } from './storage.js';
 import { publish } from './eventBus.js';
-import { createId } from './postView.js';
 
-const samplePosts = [
-  'Training for the campus event today! #campus',
-  'Just wrapped up a fun study session. #community',
-  'Who is joining the next club meetup?'
-];
+let timerId = null;
+let paused = false;
 
-export function createSimulator(currentUser) {
-  let timer = null;
-  let running = false;
+const COMMENTS = ['Nice one!', 'Totally agree.', 'Thanks for sharing!', 'Love this.', 'Same here.'];
+const POST_TEXTS = ['Anyone free to pair program later?', 'Finished a side project today.', 'Hot take: docs are code too. #codingclub'];
 
-  function getActors() {
-    return (get(KEYS.USERS) || []).filter(user => user.id !== currentUser.id);
-  }
+function randomItem(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
 
-  function createPost(actor) {
-    const baseText = samplePosts[Math.floor(Math.random() * samplePosts.length)];
-    const mention = Math.random() < 0.4 ? ` @${currentUser.name.replace(/\s+/g, '')}` : '';
-    const text = `${baseText}${mention}`;
-    const posts = get(KEYS.POSTS) || [];
-    const post = {
-      id: createId('p'),
-      authorId: actor.id,
-      text,
-      createdAt: new Date().toISOString(),
-      likes: [],
-      comments: [],
-      hidden: false,
-      hiddenReason: null
-    };
-    posts.unshift(post);
-    if (!set(KEYS.POSTS, posts)) throw new Error('Unable to save a simulated post.');
-    publish({ type: 'post', postId: post.id, actorId: actor.id, text });
-    publish({ type: 'posts:changed', postId: post.id });
-  }
+// Pick a random user and a random visible post for the simulated action.
+function pickActor() {
+  const users = get(KEYS.USERS) || [];
+  return randomItem(users);
+}
 
-  function createLike(actor, posts) {
-    const candidates = posts.filter(post => !(post.likes || []).includes(actor.id));
-    if (!candidates.length) return false;
-    const post = candidates[Math.floor(Math.random() * candidates.length)];
-    post.likes = [...(post.likes || []), actor.id];
-    if (!set(KEYS.POSTS, posts)) throw new Error('Unable to save a simulated like.');
-    publish({ type: 'like', postId: post.id, actorId: actor.id });
-    publish({ type: 'posts:changed', postId: post.id });
-    return true;
-  }
+function pickPost() {
+  const posts = (get(KEYS.POSTS) || []).filter(p => !p.hidden);
+  return posts.length ? randomItem(posts) : null;
+}
 
-  function createComment(actor, posts) {
-    if (!posts.length) return false;
-    const post = posts[Math.floor(Math.random() * posts.length)];
-    const comment = {
-      id: createId('c'),
-      authorId: actor.id,
-      text: `Nice work${Math.random() < 0.5 ? `, @${currentUser.name.replace(/\s+/g, '')}` : ''}!`,
-      createdAt: new Date().toISOString()
-    };
-    post.comments = [...(post.comments || []), comment];
-    if (!set(KEYS.POSTS, posts)) throw new Error('Unable to save a simulated comment.');
-    publish({ type: 'comment', postId: post.id, commentId: comment.id, actorId: actor.id, text: comment.text });
-    publish({ type: 'posts:changed', postId: post.id });
-    return true;
-  }
+function doLike() {
+  const actor = pickActor();
+  const post = pickPost();
+  if (!post) return;
 
-  function createFollow(actor) {
-    const follows = get(KEYS.FOLLOWS) || {};
-    const following = Array.isArray(follows[actor.id]) ? follows[actor.id] : [];
-    if (following.includes(currentUser.id)) return false;
-    follows[actor.id] = [...following, currentUser.id];
-    if (!set(KEYS.FOLLOWS, follows)) throw new Error('Unable to save a simulated follow.');
-    publish({ type: 'follow', actorId: actor.id, targetId: currentUser.id });
-    publish({ type: 'follows:changed', actorId: actor.id, targetId: currentUser.id });
-    return true;
-  }
+  const posts = get(KEYS.POSTS) || [];
+  const target = posts.find(p => p.id === post.id);
+  if (!target || target.likes.includes(actor.id)) return;
 
-  function performAction() {
-    const actors = getActors();
-    if (!actors.length) return;
-    const actor = actors[Math.floor(Math.random() * actors.length)];
-    const posts = (get(KEYS.POSTS) || []).filter(post => !post.hidden);
-    const actions = ['post', 'like', 'comment', 'follow'];
-    const action = actions[Math.floor(Math.random() * actions.length)];
+  target.likes.push(actor.id);
+  set(KEYS.POSTS, posts);
+  publish({ type: 'like', actorId: actor.id, postId: target.id, postAuthorId: target.authorId });
+}
 
-    if (action === 'post') createPost(actor);
-    else if (action === 'like' && !createLike(actor, posts)) createPost(actor);
-    else if (action === 'comment' && !createComment(actor, posts)) createPost(actor);
-    else if (action === 'follow' && !createFollow(actor)) createComment(actor, posts);
-  }
+function doComment() {
+  const actor = pickActor();
+  const post = pickPost();
+  if (!post) return;
 
-  function schedule() {
-    if (!running) return;
-    timer = window.setTimeout(() => {
-      performAction();
-      schedule();
-    }, 3000 + Math.floor(Math.random() * 5000));
-  }
-
-  return {
-    start() {
-      if (running) return;
-      running = true;
-      schedule();
-    },
-    pause() {
-      running = false;
-      window.clearTimeout(timer);
-    },
-    isRunning() {
-      return running;
-    }
+  const posts = get(KEYS.POSTS) || [];
+  const target = posts.find(p => p.id === post.id);
+  const comment = {
+    id: 'c_sim_' + Date.now(),
+    authorId: actor.id,
+    text: randomItem(COMMENTS),
+    createdAt: new Date().toISOString()
   };
+  target.comments.push(comment);
+  set(KEYS.POSTS, posts);
+  publish({ type: 'comment', actorId: actor.id, postId: target.id, postAuthorId: target.authorId, commentId: comment.id, commentText: comment.text });
+}
+
+function doPost() {
+  const actor = pickActor();
+  const posts = get(KEYS.POSTS) || [];
+  const post = {
+    id: 'p_sim_' + Date.now(),
+    authorId: actor.id,
+    text: randomItem(POST_TEXTS),
+    createdAt: new Date().toISOString(),
+    likes: [],
+    comments: [],
+    hidden: false,
+    hiddenReason: null
+  };
+  posts.unshift(post);
+  set(KEYS.POSTS, posts);
+  publish({ type: 'post', actorId: actor.id, postId: post.id, text: post.text });
+}
+
+function doFollow() {
+  const actor = pickActor();
+  const users = get(KEYS.USERS) || [];
+  const others = users.filter(u => u.id !== actor.id);
+  if (!others.length) return;
+  const target = randomItem(others);
+
+  const follows = get(KEYS.FOLLOWS) || {};
+  const mine = follows[actor.id] || [];
+  if (mine.includes(target.id)) return;
+
+  follows[actor.id] = [...mine, target.id];
+  set(KEYS.FOLLOWS, follows);
+  publish({ type: 'follow', actorId: actor.id, targetUserId: target.id });
+}
+
+function step() {
+  if (!paused) {
+    randomItem([doLike, doLike, doComment, doPost, doFollow])();
+  }
+  schedule();
+}
+
+function schedule() {
+  const delay = 3000 + Math.random() * 5000; // 3 to 8 seconds
+  timerId = setTimeout(step, delay);
+}
+
+export function startSimulator() {
+  if (timerId !== null) return;
+  paused = false;
+  schedule();
+}
+
+export function stopSimulator() {
+  clearTimeout(timerId);
+  timerId = null;
+}
+
+export function setPaused(value) {
+  paused = value;
 }

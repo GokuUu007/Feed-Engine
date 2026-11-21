@@ -1,39 +1,23 @@
-import { seedFromFiles, get, KEYS, resetDemo } from "./storage.js";
-import { setSession } from "./session.js";
-import { createUserAvatar } from './avatar.js';
+import { seedFromFiles, get, KEYS, resetDemo } from './storage.js';
+import { setSession } from './session.js';
+import { applyTheme, toggleTheme, updateThemeButton } from './ui.js';
 
-await seedFromFiles()
-
+await seedFromFiles();
+const users = get(KEYS.USERS);
+applyTheme();
+document.getElementById('theme-btn').addEventListener('click', toggleTheme);
+updateThemeButton();
 const list = document.getElementById('user-list');
 
-function renderUsers() {
-  const users = get(KEYS.USERS) || [];
-  list.replaceChildren();
-
-  users.forEach(user => {
-    const button = document.createElement('button');
-    button.className = 'user-card';
-    button.setAttribute('aria-label', `Continue as ${user.name}, ${user.role}`);
-
-    const name = document.createElement('span');
-    name.className = 'user-card-name';
-    name.textContent = user.name;
-
-    const role = document.createElement('span');
-    role.className = 'user-card-role';
-    role.textContent = user.role;
-
-    button.append(createUserAvatar(user, { showPokemon: true }), name, role);
-    button.addEventListener('click', () => {
-      setSession(user.id);
-      window.location.href = 'feed.html';
-    });
-    list.appendChild(button);
+users.forEach(user => {
+  const button = document.createElement('button');
+  button.className = 'btn btn-outline-secondary text-start';
+  button.textContent = `${user.name} (${user.role})`;
+  button.addEventListener('click', () => {
+    setSession(user.id);
+    window.location.href = 'feed.html';
   });
-}
-
-renderUsers();
-window.addEventListener('storage', event => {
-  if (event.key === KEYS.USERS) renderUsers();
+  list.appendChild(button);
 });
+
 document.getElementById('reset-btn').addEventListener('click', resetDemo);
