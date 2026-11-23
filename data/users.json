@@ -1,0 +1,74 @@
+[
+  {
+    "id": "u_kabir",
+    "name": "Kabir",
+    "avatar": {
+      "initials": "K",
+      "color": "#EDE9FE",
+      "textColor": "#6D28D9"
+    },
+    "role": "Club Lead",
+    "bio": "Building things with the coding club.",
+    "description": "2nd-year student · runs the coding club · usually here 3–4 times a week."
+  },
+  {
+    "id": "u_ananya",
+    "name": "Ananya",
+    "avatar": {
+      "initials": "A",
+      "color": "#FFE4E6",
+      "textColor": "#BE123C"
+    },
+    "role": "Member",
+    "bio": "First-year, phone-first, always curious.",
+    "description": "1st-year student · casual club member · happiest discovering something new."
+  },
+  {
+    "id": "u_ravi",
+    "name": "Ravi",
+    "avatar": {
+      "initials": "R",
+      "color": "#DBEAFE",
+      "textColor": "#1D4ED8"
+    },
+    "role": "Member",
+    "bio": "Here for the ideas and good people.",
+    "description": "Club member · likes and comments on Kabir’s coding-club posts."
+  },
+  {
+    "id": "u_joseph",
+    "name": "Ms. Joseph",
+    "avatar": {
+      "initials": "MJ",
+      "color": "#FFEDD5",
+      "textColor": "#C2410C"
+    },
+    "role": "Moderator",
+    "bio": "Faculty coordinator, here to help.",
+    "description": "Faculty coordinator · responsible for keeping this community welcoming."
+  },
+  {
+    "id": "u_mira",
+    "name": "Mira Patel",
+    "avatar": {
+      "initials": "MP",
+      "color": "#DCFCE7",
+      "textColor": "#15803D"
+    },
+    "role": "Member",
+    "bio": "First-year designer learning to code.",
+    "description": "1st-year student · enjoys design, sketching, and campus events."
+  },
+  {
+    "id": "u_ishaan",
+    "name": "Ishaan Das",
+    "avatar": {
+      "initials": "ID",
+      "color": "#FEF3C7",
+      "textColor": "#B45309"
+    },
+    "role": "Member",
+    "bio": "First-year, curious about everything.",
+    "description": "1st-year student · exploring tech and meeting new people."
+  }
+]

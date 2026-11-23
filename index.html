@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FeedEngine</title>
+
+    <script>
+      // Decides where to send the visitor when the app opens.
+      // Valid saved session -> feed.html. Anything else -> login.html.
+      try {
+        const users = JSON.parse(localStorage.getItem('fe_users') || 'null');
+        const session = JSON.parse(localStorage.getItem('fe_session') || 'null');
+
+        const requiredFields = ['id', 'name', 'role', 'bio'];
+
+        // The saved user list must have exactly 6 users with all required text fields.
+        const validUsers =
+          Array.isArray(users) &&
+          users.length === 6 &&
+          users.every(
+            (user) =>
+              user &&
+              requiredFields.every((key) => typeof user[key] === 'string' && user[key].trim())
+          );
+
+        // The saved session must point to one of those users.
+        const validSession =
+          validUsers &&
+          typeof session?.userId === 'string' &&
+          users.some((user) => user.id === session.userId);
+
+        location.replace(validSession ? 'feed.html' : 'login.html');
+      } catch {
+        // Corrupt data in localStorage: start from the login page.
+        location.replace('login.html');
+      }
+    </script>
+  </head>
+  <body>
+    <p>Opening FeedEngine…</p>
+  </body>
+</html>
