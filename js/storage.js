@@ -12,6 +12,20 @@ export const KEYS = {
   last: 'fe_last_event',
 };
 
+export const SCHEMA_VERSION = '5';
+
+// Checks schema version and clears cached posts/events if outdated.
+export function ensureSchema() {
+  if (localStorage.getItem('fe_schema') !== SCHEMA_VERSION) {
+    localStorage.removeItem(KEYS.posts);
+    localStorage.removeItem(KEYS.follows);
+    localStorage.removeItem(KEYS.notifications);
+    localStorage.removeItem(KEYS.last);
+    localStorage.removeItem(KEYS.users);
+    localStorage.setItem('fe_schema', SCHEMA_VERSION);
+  }
+}
+
 // Returns true only when value is an array of exactly 6 users
 // and each user has non-empty text in id, name, role, and bio.
 export function validUsers(value) {
@@ -37,6 +51,7 @@ async function fetchJson(path) {
 
 // Loads demo data into localStorage, but only for keys that are missing.
 export async function seed() {
+  ensureSchema();
   const needsUsers = !validUsers(get(KEYS.users, null));
   const needsPosts = !localStorage.getItem(KEYS.posts);
 

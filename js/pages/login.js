@@ -1,7 +1,7 @@
 // pages/login.js
 // Controller for login.html. Shows the demo users and logs one in.
 
-import { seed, users, reset } from '../storage.js';
+import { seed, users, reset, validUsers, set, KEYS } from '../storage.js';
 import { login } from '../session.js';
 import { esc, avatar } from '../components.js';
 
@@ -33,7 +33,38 @@ renderUsers();
 resetButton.onclick = async () => {
   if (!confirm('Reset all demo data to the original seed?')) return;
 
-  reset();
-  await seed();
-  renderUsers();
+  try {
+    const [usersRes, eventsRes] = await Promise.all([
+      fetch('data/users.json'),
+      fetch('data/events.json'),
+    ]);
+
+    if (!usersRes.ok || !eventsRes.ok) {
+      throw new Error('Failed to fetch seed data');
+    }
+
+    const [usersData, eventsData] = await Promise.all([
+      usersRes.json(),
+      eventsRes.json(),
+    ]);
+
+    const hasValidEvents =
+      Boolean(eventsData) &&
+      Array.isArray(eventsData.posts) &&
+      Boolean(eventsData.follows) &&
+      typeof eventsData.follows === 'object';
+
+    if (!validUsers(usersData) || !hasValidEvents) {
+      throw new Error('Invalid seed data');
+    }
+
+    reset();
+    set(KEYS.users, usersData);
+    set(KEYS.posts, eventsData.posts);
+    set(KEYS.follows, eventsData.follows);
+    set(KEYS.notifications, eventsData.notifications || {});
+    renderUsers();
+  } catch {
+    alert('Could not reset demo data. Check that the site is running on a local server.');
+  }
 };

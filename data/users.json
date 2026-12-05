@@ -9,7 +9,12 @@
     },
     "role": "Club Lead",
     "bio": "Building things with the coding club.",
-    "description": "2nd-year student · runs the coding club · usually here 3–4 times a week."
+    "description": "2nd-year student · runs the coding club · usually here 3–4 times a week.",
+    "year": "2nd Year CS",
+    "availability": "Available Now",
+    "skills": ["Python", "React", "Node.js"],
+    "interests": ["Hackathons", "Open source"],
+    "project": "Built: CodeClub Hub (150+ members)"
   },
   {
     "id": "u_ananya",
@@ -21,7 +26,12 @@
     },
     "role": "Member",
     "bio": "First-year, phone-first, always curious.",
-    "description": "1st-year student · casual club member · happiest discovering something new."
+    "description": "1st-year student · casual club member · happiest discovering something new.",
+    "year": "1st Year CS",
+    "availability": "Available This Week",
+    "skills": ["Figma", "HTML", "CSS"],
+    "interests": ["Design", "Campus events"],
+    "project": "Built: Study Buddy app (80+ users)"
   },
   {
     "id": "u_ravi",
@@ -33,7 +43,12 @@
     },
     "role": "Member",
     "bio": "Here for the ideas and good people.",
-    "description": "Club member · likes and comments on Kabir’s coding-club posts."
+    "description": "Club member · likes and comments on Kabir’s coding-club posts.",
+    "year": "3rd Year CS",
+    "availability": "Available Now",
+    "skills": ["Python", "Machine Learning", "SQL"],
+    "interests": ["AI", "Data science"],
+    "project": "Built: Attendance tracker for clubs"
   },
   {
     "id": "u_joseph",
@@ -45,7 +60,12 @@
     },
     "role": "Moderator",
     "bio": "Faculty coordinator, here to help.",
-    "description": "Faculty coordinator · responsible for keeping this community welcoming."
+    "description": "Faculty coordinator · responsible for keeping this community welcoming.",
+    "year": "Faculty",
+    "availability": "Busy",
+    "skills": ["Mentoring", "Research"],
+    "interests": ["Student welfare"],
+    "project": "Coordinates 6 student clubs"
   },
   {
     "id": "u_mira",
@@ -57,7 +77,12 @@
     },
     "role": "Member",
     "bio": "First-year designer learning to code.",
-    "description": "1st-year student · enjoys design, sketching, and campus events."
+    "description": "1st-year student · enjoys design, sketching, and campus events.",
+    "year": "1st Year Design",
+    "availability": "Available This Week",
+    "skills": ["Figma", "UI design", "Illustration"],
+    "interests": ["Design systems", "Sketching"],
+    "project": "Designed the club poster series"
   },
   {
     "id": "u_ishaan",
@@ -69,6 +94,11 @@
     },
     "role": "Member",
     "bio": "First-year, curious about everything.",
-    "description": "1st-year student · exploring tech and meeting new people."
+    "description": "1st-year student · exploring tech and meeting new people.",
+    "year": "1st Year CS",
+    "availability": "Available Now",
+    "skills": ["JavaScript", "Git", "Python"],
+    "interests": ["Tech", "Meeting new people"],
+    "project": "Built: Event RSVP prototype"
   }
 ]

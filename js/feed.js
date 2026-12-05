@@ -3,7 +3,7 @@
 // Handles filters, paging (10 posts at a time), infinite scroll,
 // and keeping the list in sync when posts or follows change.
 
-import { posts, follows, KEYS } from './storage.js';
+import { posts, follows, KEYS, users } from './storage.js';
 import { currentUser } from './session.js';
 import {
   postCard,
@@ -45,11 +45,15 @@ export function renderFeed(container, { profileId = null } = {}) {
     return true;
   }
 
-  // Returns all visible posts, newest first.
+  // Returns all visible posts, pinned first, then newest first.
   function visiblePosts() {
     return posts()
       .filter(matchesFilters)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
   }
 
   // Saves the current filters to the URL without reloading the page.
@@ -62,7 +66,58 @@ export function renderFeed(container, { profileId = null } = {}) {
   // Header: composer, filters, and search. Only on the home feed.
   const header = document.createElement('div');
   if (!profileId) {
-    header.innerHTML = `${postComposer()}
+    const firstName = user.name.split(' ')[0];
+
+    const allPosts = posts();
+    let heroPost = allPosts.find((p) => !p.hidden && Boolean(p.pinned));
+    let heroTag = 'Pinned';
+
+    if (!heroPost) {
+      const eventPosts = allPosts
+        .filter((p) => !p.hidden && p.type === 'event')
+        .sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0));
+
+      if (eventPosts.length > 0) {
+        heroPost = eventPosts[0];
+        heroTag = 'Featured';
+      }
+    }
+
+    let heroHtml = '';
+    if (heroPost) {
+      const firstLine = (heroPost.text || '').split('\n')[0].trim();
+      const rawTitle = firstLine.length > 60 ? firstLine.slice(0, 60) + '…' : firstLine;
+      const title = esc(rawTitle);
+      const author = users().find((u) => u.id === heroPost.authorId) || { name: 'Unknown' };
+      const likesCount = (heroPost.likes || []).length;
+      const authorFirstName = esc(author.name.split(' ')[0]);
+      let meta;
+      if (heroTag === 'Pinned') {
+        meta = `Pinned by ${authorFirstName} · ${likesCount} likes`;
+      } else {
+        const eventDateStr = heroPost.eventDate
+          ? new Date(heroPost.eventDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+          : '';
+        const venuePart = heroPost.venue ? ` · ${esc(heroPost.venue)}` : '';
+        meta = `Event on ${esc(eventDateStr)}${venuePart}`;
+      }
+
+      let ctaHtml = '';
+      if (heroTag === 'Featured' && heroPost.type === 'event') {
+        const registrations = Array.isArray(heroPost.registrations) ? heroPost.registrations : [];
+        const seatsLeft = Number(heroPost.seats || 0) - registrations.length;
+        const isRegistered = Boolean(user && registrations.includes(user.id));
+        if (isRegistered) {
+          ctaHtml = '<span class="hero-cta is-done">Registered ✓</span>';
+        } else if (seatsLeft > 0) {
+          ctaHtml = `<a class="btn-primary hero-cta" href="post.html?id=${encodeURIComponent(heroPost.id)}">Register Now →</a>`;
+        }
+      }
+
+      heroHtml = `<section class="hero" aria-label="${heroTag === 'Pinned' ? 'Pinned highlight' : 'Featured highlight'}"><div class="hero-media" aria-hidden="true" style="background-image: url('img/hero.jpg')"></div><div class="hero-body"><span class="hero-tag">${heroTag}</span><h2 class="hero-title">${title}</h2><p class="hero-meta">${meta}</p>${ctaHtml}</div></section>`;
+    }
+
+    header.innerHTML = `<div class="greeting"><p class="greeting-hello">Hey ${esc(firstName)},</p><h2 class="greeting-title">What's happening<br><span class="accent">on campus?</span></h2><p class="greeting-sub">Stay updated. Stay connected.</p></div>${heroHtml}${postComposer()}
       <div class="post-filter">
         <button type="button" class="filter-chip ${followingOnly ? 'active' : ''}" id="following-filter">Following only</button>
         <form id="search-form" style="display:flex;gap:5px;margin-left:auto">

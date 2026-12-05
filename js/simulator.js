@@ -19,6 +19,22 @@ const POST_TEXTS = [
   '#codingclub is planning something exciting.',
 ];
 
+const ANNOUNCEMENT_TEXTS = [
+  'Hackathon registrations are open! Join the 24-hour coding challenge.',
+  'Club meetup moved to Block C this Friday. See you there.',
+  'New project team forming. Reply if you want to join.',
+];
+
+const EVENT_TITLES = [
+  'Hackathon 2026',
+  'Design Club Meetup',
+  'Coding Workshop',
+  'Sports Trials',
+];
+
+const EVENT_TIMES = ['9:00 AM', '11:00 AM', '2:00 PM', '5:00 PM'];
+const EVENT_VENUES = ['Auditorium', 'Block C', 'Ground', 'Lab 2'];
+
 const MIN_DELAY_MS = 3000;
 const EXTRA_RANDOM_DELAY_MS = 5000;
 
@@ -78,24 +94,66 @@ function simulateComment() {
   publish('comment', actor.id, post.id, { commentId: comment.id });
 }
 
-// A random member publishes a new post.
+// A random member publishes a new post of a random type (text, announcement, or event).
 function simulatePost() {
   const actor = pickRandom(simulatedActors());
   if (!actor) return;
 
-  const post = {
+  const type = pickRandom(['text', 'announcement', 'event']);
+
+  const base = {
     id: crypto.randomUUID(),
     authorId: actor.id,
-    text: pickRandom(POST_TEXTS),
     createdAt: new Date().toISOString(),
+    type,
+    pinned: false,
+    acknowledgements: [],
     likes: [],
     comments: [],
     hidden: false,
     hiddenReason: '',
   };
 
+  let post;
+  if (type === 'text') {
+    post = { ...base, text: pickRandom(POST_TEXTS) };
+  } else if (type === 'announcement') {
+    post = { ...base, text: pickRandom(ANNOUNCEMENT_TEXTS) };
+  } else {
+    const days = 1 + Math.floor(Math.random() * 14);
+    const seats = 20 + Math.floor(Math.random() * 61);
+    post = {
+      ...base,
+      text: pickRandom(EVENT_TITLES),
+      eventDate: new Date(Date.now() + days * 86400000).toISOString().slice(0, 10),
+      eventTime: pickRandom(EVENT_TIMES),
+      venue: pickRandom(EVENT_VENUES),
+      seats,
+      registrations: [],
+    };
+  }
+
   set(KEYS.posts, [post, ...posts()]);
   publish('post', actor.id, post.id);
+  document.dispatchEvent(new CustomEvent('fe:new-post', { detail: { postId: post.id } }));
+}
+
+// A random actor registers for a random event that still has seats left.
+function simulateRegistration() {
+  const all = posts();
+  const openEvents = all.filter(
+    (p) => !p.hidden && p.type === 'event' && (p.registrations || []).length < (p.seats || 0)
+  );
+  const event = pickRandom(openEvents);
+  if (!event) return;
+
+  const actor = pickRandom(
+    simulatedActors(event.authorId).filter((u) => !(event.registrations || []).includes(u.id))
+  );
+  if (!actor) return;
+
+  event.registrations = [...(event.registrations || []), actor.id];
+  set(KEYS.posts, all);
 }
 
 // A random member follows you. Saved to fe_follows first, so it cannot repeat.
@@ -115,11 +173,12 @@ function simulateFollow(user) {
 // Picks one random action type and performs it.
 function runRandomAction() {
   const user = currentUser();
-  const action = pickRandom(['like', 'comment', 'post', 'follow']);
+  const action = pickRandom(['like', 'comment', 'post', 'follow', 'register']);
 
   if (action === 'like') simulateLike();
   else if (action === 'comment') simulateComment();
   else if (action === 'post') simulatePost();
+  else if (action === 'register') simulateRegistration();
   else simulateFollow(user);
 }
 
